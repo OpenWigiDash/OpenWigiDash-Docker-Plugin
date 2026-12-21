@@ -1,0 +1,23 @@
+@* Hosts: no Mini, o host deste botão. Small e Wide mostram todos. *@
+<MudStack Spacing="2">
+    <MudText Typo="Typo.subtitle2">Host do botão (Mini)</MudText>
+    <MudSelect T="string" Value="@(Instance.Options.Context ?? Auto)" ValueChanged="Pick" Label="Host" Variant="Variant.Outlined" Dense="true">
+        <MudSelectItem Value="@Auto">O host atual (toque abre a lista)</MudSelectItem>
+        @foreach (var c in Instance.Session.Contexts.List())
+        {
+            <MudSelectItem Value="@c.Name">@c.Name · @c.Host</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        Os hosts são os contextos do Docker deste PC. Para adicionar um: <code>docker context create homelab --docker "host=ssh://usuario@homelab"</code>.
+    </MudText>
+</MudStack>
+
+@code {
+    private const string Auto = "\u0000auto";
+
+    [Parameter, EditorRequired]
+    public HostsInstance Instance { get; set; } = default!;
+
+    private Task Pick(string? name) => Instance.SaveOptionsAsync(new HostOptions { Context = name == Auto ? null : name });
+}

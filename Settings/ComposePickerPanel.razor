@@ -1,0 +1,24 @@
+@* Compose: qual projeto o widget mostra (pelas labels com.docker.compose.project dos containers). *@
+<MudStack Spacing="2">
+    <MudText Typo="Typo.subtitle2">Projeto do Compose</MudText>
+    <MudSelect T="string" Value="@(Instance.Options.Project ?? Auto)" ValueChanged="Pick" Label="Projeto" Variant="Variant.Outlined" Dense="true">
+        <MudSelectItem Value="@Auto">O primeiro com serviços no ar</MudSelectItem>
+        @foreach (var p in Instance.Snapshot.Projects)
+        {
+            <MudSelectItem Value="@p.Name">@p.Name · @p.Up/@p.Services.Count no ar</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        Subir tudo roda <code>docker compose up -d</code> na pasta do projeto; derrubar roda <code>docker compose down</code>
+        (pede toque longo no painel).
+    </MudText>
+</MudStack>
+
+@code {
+    private const string Auto = "\u0000auto";
+
+    [Parameter, EditorRequired]
+    public ComposeInstance Instance { get; set; } = default!;
+
+    private Task Pick(string? name) => Instance.SaveOptionsAsync(new ComposeOptions { Project = name == Auto ? null : name });
+}
