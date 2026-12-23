@@ -1,0 +1,42 @@
+@inherits WidgetSettingsComponent<DockerInstance>
+@implements IDisposable
+
+@* Configurações de cada widget do Docker: o estado da conexão (o host fica na página do plugin) e as opções do widget. *@
+<MudStack Spacing="4">
+    @if (Instance.IsReady)
+    {
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="Color.Success" Size="Size.Small" />
+            <MudText Typo="Typo.body2">
+                Docker @(Instance.Snapshot.Version) em @(Instance.Snapshot.Context?.Name) · @Instance.Snapshot.Running de @Instance.Snapshot.Containers.Count containers rodando
+            </MudText>
+        </MudStack>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Variant="Variant.Outlined">
+            <MudText Typo="Typo.body2">@Instance.StateText</MudText>
+            @if (!string.IsNullOrEmpty(Instance.Snapshot.Message))
+            {
+                <MudText Typo="Typo.caption" Style="display:block">@Instance.Snapshot.Message</MudText>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Class="mt-2"
+                       StartIcon="@Icons.Material.Filled.Settings" OnClick="OpenPluginSettings">Escolher o host</MudButton>
+        </MudAlert>
+    }
+
+    @if (Instance.OptionsComponent is { } options)
+    {
+        <DynamicComponent Type="options" Parameters="@(new Dictionary<string, object> { ["Instance"] = Instance })" />
+    }
+</MudStack>
+
+@code {
+    protected override void OnInitialized() => Instance.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task OpenPluginSettings() => await Context.OpenPluginSettingsAsync();
+
+    public void Dispose() => Instance.Changed -= OnChanged;
+}

@@ -1,0 +1,21 @@
+@* Atalho de container: qual container o botão controla (pelo nome, que sobrevive a recriar o container). *@
+<MudStack Spacing="2">
+    <MudText Typo="Typo.subtitle2">Container</MudText>
+    <MudSelect T="string" Value="Instance.Options.Name" ValueChanged="Pick" Label="Container" Variant="Variant.Outlined" Dense="true">
+        @foreach (var c in Instance.Snapshot.Ordered)
+        {
+            <MudSelectItem Value="@c.Name">@c.Name · @c.Image</MudSelectItem>
+        }
+    </MudSelect>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">
+        Parado: toque no painel para iniciar. Rodando: toque abre o log e segurar para o container. Também dá para escolher
+        tocando no widget enquanto não houver container escolhido.
+    </MudText>
+</MudStack>
+
+@code {
+    [Parameter, EditorRequired]
+    public ContainerInstance Instance { get; set; } = default!;
+
+    private Task Pick(string? name) => Instance.SaveOptionsAsync(new ContainerOptions { Name = name });
+}

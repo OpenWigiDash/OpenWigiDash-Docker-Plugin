@@ -1,0 +1,116 @@
+@inherits PluginSettingsComponent
+@implements IDisposable
+
+@* Página do plugin no manager (Loja > Docker > Configurar): o host que todos os widgets mostram e o estado da conexão.
+   Enquanto a página está aberta ela segura a sessão, para mostrar o estado mesmo sem widget no layout. *@
+<MudStack Spacing="3">
+    <div>
+        <MudText Typo="Typo.overline" Color="Color.Secondary">Conexão com o Docker</MudText>
+        <MudStack Row="true" AlignItems="AlignItems.Center">
+            <MudIcon Icon="@Icons.Material.Filled.Circle" Color="@StateColor" Size="Size.Small" />
+            <MudText Typo="Typo.body1">@StateText</MudText>
+        </MudStack>
+        @if (_session.Snapshot.State != DockerState.Ready && !string.IsNullOrEmpty(_session.Snapshot.Message))
+        {
+            <MudText Typo="Typo.caption" Color="Color.Warning">@_session.Snapshot.Message</MudText>
+        }
+    </div>
+
+    <MudText Typo="Typo.subtitle2">Host</MudText>
+    <MudText Typo="Typo.body2">
+        Os widgets leem a Docker Engine API direto, sem chave nem login: no Docker Desktop pelo named pipe deste PC, e nos
+        hosts remotos pelos contextos do Docker (SSH ou TCP com TLS). O widget Hosts troca o host pelo painel.
+    </MudText>
+    <MudRadioGroup T="string" Value="@(_session.SelectedContext ?? Follow)" ValueChanged="Select">
+        <MudRadio Value="@Follow" Color="Color.Primary">Seguir o contexto do docker deste PC (agora: @_session.Contexts.CurrentName)</MudRadio>
+        @foreach (var c in _contexts)
+        {
+            <MudRadio Value="@c.Name" Color="Color.Primary">
+                @c.Name <span style="opacity:.7">· @c.Host @(HostInfo(c.Name))</span>
+            </MudRadio>
+        }
+    </MudRadioGroup>
+
+    <MudExpansionPanels Elevation="0" Outlined="true">
+        <MudExpansionPanel Text="Adicionar um host remoto (homelab, VPS)">
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Crie um contexto no PowerShell e ele aparece aqui e no widget Hosts:
+            </MudText>
+            <pre style="white-space:pre-wrap;font-size:12px">docker context create homelab --docker "host=ssh://usuario@homelab"
+docker context create vps --docker "host=tcp://vps.exemplo.com:2376,ca=ca.pem,cert=cert.pem,key=key.pem"</pre>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                SSH: o plugin usa o ssh do Windows sem perguntar nada, então a chave precisa entrar sem senha (ssh-agent ou chave
+                sem senha) e o host precisa estar no known_hosts (faça um <code>ssh usuario@homelab</code> uma vez antes). TCP
+                sem TLS (porta 2375) também funciona, mas deixa o Docker aberto na rede.
+            </MudText>
+        </MudExpansionPanel>
+        <MudExpansionPanel Text="O que os toques fazem">
+            <MudText Typo="Typo.body2">
+                Toque abre telas, troca filtros e inicia containers parados. Parar, reiniciar, derrubar um projeto do Compose,
+                limpar o disco e reiniciar o Docker Desktop pedem toque longo: o botão enche enquanto o dedo segura. A limpeza
+                apaga só imagens sem tag e o cache de build sem uso; volumes e containers ficam.
+            </MudText>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</MudStack>
+
+@code {
+    private const string Follow = "\u0000follow";
+    private readonly DockerSession _session = DockerInstance.SessionOverride ?? DockerSession.Shared;
+    private IReadOnlyList<DockerContext> _contexts = [];
+    private IDisposable? _lease;
+    private IDisposable? _hosts;
+
+    protected override void OnInitialized()
+    {
+        _session.UseLogger(Host.LoggerFactory);
+        _contexts = _session.Contexts.List();
+        _session.Changed += OnChanged;
+        _lease = _session.Acquire();
+        _hosts = _session.AcquireHosts();
+    }
+
+    private string StateText => _session.Snapshot.State switch
+    {
+        DockerState.Ready => $"Conectado em {_session.Snapshot.Context?.Name} · Docker {_session.Snapshot.Version} · " +
+                             $"{_session.Snapshot.Running} de {_session.Snapshot.Containers.Count} containers rodando",
+        DockerState.EngineDown => _session.Snapshot.Context?.IsLocal != false
+            ? "O Docker Desktop está fechado (ou ainda iniciando)."
+            : $"O host {_session.Snapshot.Context?.Name} não respondeu.",
+        DockerState.NoContext => "O host escolhido não existe mais. Escolha outro embaixo.",
+        _ => "Conectando...",
+    };
+
+    private Color StateColor => _session.Snapshot.State switch
+    {
+        DockerState.Ready => Color.Success,
+        DockerState.Connecting or DockerState.Stopped => Color.Warning,
+        _ => Color.Error,
+    };
+
+    private string HostInfo(string name)
+    {
+        var h = _session.Snapshot.Hosts.FirstOrDefault(x => x.Context.Name == name);
+        return h?.Online switch
+        {
+            true => $"· {h.Running} rodando",
+            false => "· offline" + (h.Error is { } e ? $" ({e})" : ""),
+            _ => "",
+        };
+    }
+
+    private async Task Select(string value)
+    {
+        await _session.SelectContextAsync(value == Follow ? null : value);
+        _contexts = _session.Contexts.List();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        _session.Changed -= OnChanged;
+        _hosts?.Dispose();
+        _lease?.Dispose();
+    }
+}

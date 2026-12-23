@@ -1,0 +1,20 @@
+@* Logs: um container fixo, ou automático (o que tem problema; sem problema, o que mais usa CPU). *@
+<MudStack Spacing="2">
+    <MudText Typo="Typo.subtitle2">Container do log</MudText>
+    <MudSelect T="string" Value="@(Instance.Options.Name ?? Auto)" ValueChanged="Pick" Label="Container" Variant="Variant.Outlined" Dense="true">
+        <MudSelectItem Value="@Auto">Automático (o que tem problema, senão o que mais usa CPU)</MudSelectItem>
+        @foreach (var c in Instance.Snapshot.Ordered)
+        {
+            <MudSelectItem Value="@c.Name">@c.Name · @c.Image</MudSelectItem>
+        }
+    </MudSelect>
+</MudStack>
+
+@code {
+    private const string Auto = "\u0000auto";
+
+    [Parameter, EditorRequired]
+    public LogsInstance Instance { get; set; } = default!;
+
+    private Task Pick(string? name) => Instance.SaveOptionsAsync(new LogsOptions { Name = name == Auto ? null : name });
+}
